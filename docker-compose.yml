@@ -1,0 +1,53 @@
+version: "3.8"
+
+services:
+  primary:
+    image: postgres:16
+    container_name: pg-primary
+    hostname: primary
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - ./primary/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+      - ./primary/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - primary_data:/var/lib/postgresql/data
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - max_wal_senders=10
+      - -c
+      - max_replication_slots=10
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+      - -c
+      - synchronous_commit=on
+    ports:
+      - "5432:5432"
+    networks:
+      - pgnet
+
+  standby:
+    image: postgres:16
+    container_name: pg-standby
+    hostname: standby
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - ./standby/entrypoint.sh:/entrypoint.sh:ro
+      - standby_data:/var/lib/postgresql/data
+    entrypoint: ["/bin/bash", "/entrypoint.sh"]
+    depends_on:
+      - primary
+    ports:
+      - "5433:5432"
+    networks:
+      - pgnet
+
+networks:
+  pgnet:
+
+volumes:
+  primary_data:
+  standby_data:
